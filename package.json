@@ -23,7 +23,7 @@
     "dist"
   ],
   "scripts": {
-    "postinstall": "test -f .git/config && husky || true",
+    "prepare": "husky",
     "dev": "tsx watch src/index.ts",
     "type-check": "tsc",
     "check": "biome check .",
