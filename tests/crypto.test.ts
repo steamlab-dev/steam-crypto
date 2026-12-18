@@ -1,3 +1,4 @@
+import { constants, generateKeyPairSync, privateDecrypt } from "node:crypto";
 import { beforeEach, describe, expect, it } from "vitest";
 import SteamCrypto, { type SessionKey } from "../src/index";
 
@@ -48,6 +49,11 @@ describe("SteamCrypto", () => {
       expect(sessionKey2.plain.length).toBe(32);
       expect(sessionKey1.encrypted.length).toBe(128);
       expect(sessionKey2.encrypted.length).toBe(128);
+    });
+
+    it("should reject non-buffer nonces and oversized nonces", () => {
+      expect(() => SteamCrypto.genSessionKey("invalid" as any)).toThrow(TypeError);
+      expect(() => SteamCrypto.genSessionKey(Buffer.alloc(55))).toThrow(RangeError);
     });
   });
 
@@ -123,6 +129,55 @@ describe("SteamCrypto", () => {
       expect(decrypted.equals(originalData)).toBe(true);
       expect(decrypted.toString("utf-8")).toBe("Hello 世界 🌍");
     });
+
+    it("should handle all AES block boundary lengths accurately", () => {
+      for (const length of [0, 1, 15, 16, 17, 31, 32, 33, 64]) {
+        const originalData = Buffer.alloc(length, length & 0xff);
+        const encrypted = SteamCrypto.encrypt(originalData, sessionKey.plain);
+        const decrypted = SteamCrypto.decrypt(encrypted, sessionKey.plain);
+        expect(decrypted.equals(originalData)).toBe(true);
+      }
+    });
+
+    it("should reject tampered ciphertext via HMAC verification", () => {
+      const originalData = Buffer.from("Authentic Steam payload");
+      const encrypted = SteamCrypto.encrypt(originalData, sessionKey.plain);
+      const tampered = Buffer.from(encrypted);
+      tampered[tampered.length - 1]! ^= 0x01;
+
+      expect(() => SteamCrypto.decrypt(tampered, sessionKey.plain)).toThrow(
+        "Decryption failed: invalid key or corrupted data",
+      );
+    });
+
+    it("should reject tampered encrypted IV via HMAC verification", () => {
+      const originalData = Buffer.from("Authentic Steam payload");
+      const encrypted = SteamCrypto.encrypt(originalData, sessionKey.plain);
+      const tampered = Buffer.from(encrypted);
+      tampered[0]! ^= 0x01;
+
+      expect(() => SteamCrypto.decrypt(tampered, sessionKey.plain)).toThrow(
+        "Decryption failed: invalid key or corrupted data",
+      );
+    });
+
+    it("should reject decryption with an incorrect session key", () => {
+      const otherKey = SteamCrypto.genSessionKey(Buffer.alloc(16, 1)).plain;
+      const encrypted = SteamCrypto.encrypt(Buffer.from("secret"), sessionKey.plain);
+
+      expect(() => SteamCrypto.decrypt(encrypted, otherKey)).toThrow(
+        "Decryption failed: invalid key or corrupted data",
+      );
+    });
+
+    it("should validate input types, key length, and ciphertext block alignment", () => {
+      expect(() => SteamCrypto.encrypt("bad" as any, sessionKey.plain)).toThrow(TypeError);
+      expect(() => SteamCrypto.encrypt(Buffer.from("ok"), Buffer.alloc(16))).toThrow(RangeError);
+      expect(() => SteamCrypto.decrypt("bad" as any, sessionKey.plain)).toThrow(TypeError);
+      expect(() => SteamCrypto.decrypt(Buffer.alloc(32), Buffer.alloc(16))).toThrow(RangeError);
+      expect(() => SteamCrypto.decrypt(Buffer.alloc(16), sessionKey.plain)).toThrow(RangeError);
+      expect(() => SteamCrypto.decrypt(Buffer.alloc(33), sessionKey.plain)).toThrow(RangeError);
+    });
   });
 
   describe("crc32", () => {
@@ -186,6 +241,10 @@ describe("SteamCrypto", () => {
       expect(typeof crc).toBe("number");
       expect(crc).toBeGreaterThanOrEqual(0);
     });
+
+    it("should reject non-buffer inputs", () => {
+      expect(() => SteamCrypto.crc32("123456789" as any)).toThrow(TypeError);
+    });
   });
 
   describe("rsaEncrypt", () => {
@@ -247,6 +306,31 @@ describe("SteamCrypto", () => {
 
       expect(typeof encrypted).toBe("string");
       expect(encrypted.length).toBeGreaterThan(0);
+    });
+
+    it("should encrypt and decrypt end-to-end with a real RSA keypair and odd-length hex exponent", () => {
+      const { publicKey, privateKey } = generateKeyPairSync("rsa", { modulusLength: 1024 });
+      const jwk = publicKey.export({ format: "jwk" });
+      const modHex = Buffer.from(jwk.n!, "base64url").toString("hex");
+      const expHex = Buffer.from(jwk.e!, "base64url").toString("hex").replace(/^0+/, "");
+
+      const password = "CorrectHorseBatteryStaple!🔐";
+      const encrypted = SteamCrypto.rsaEncrypt(password, modHex, expHex);
+      const decrypted = privateDecrypt(
+        { key: privateKey, padding: constants.RSA_PKCS1_PADDING },
+        Buffer.from(encrypted, "base64"),
+      ).toString("utf8");
+
+      expect(decrypted).toBe(password);
+    });
+
+    it("should reject invalid password or non-hex modulus/exponent", () => {
+      expect(() => SteamCrypto.rsaEncrypt(123 as any, testPublicKeyMod, testPublicKeyExp)).toThrow(
+        TypeError,
+      );
+      expect(() => SteamCrypto.rsaEncrypt("pw", "", testPublicKeyExp)).toThrow(TypeError);
+      expect(() => SteamCrypto.rsaEncrypt("pw", "zzzz", testPublicKeyExp)).toThrow(TypeError);
+      expect(() => SteamCrypto.rsaEncrypt("pw", testPublicKeyMod, "not-hex")).toThrow(TypeError);
     });
   });
 

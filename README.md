@@ -22,8 +22,9 @@ npm install @steamlab/steam-crypto
 ```
 
 **Requirements:**
-- Node.js >= 20.0.0
-- npm >= 9.5.1
+
+- Node.js >= 22.12.0
+- npm >= 10.9.0
 
 ## Usage
 
@@ -50,14 +51,14 @@ const checksum = SteamCrypto.crc32(Buffer.from("data"));
 const encryptedPassword = SteamCrypto.rsaEncrypt(
   "myPassword123",
   "publicKeyModulus",
-  "publicKeyExponent"
+  "publicKeyExponent",
 );
 ```
 
 ### CommonJS
 
 ```javascript
-const SteamCrypto = require("@steamlab/steam-crypto").default;
+const SteamCrypto = require("@steamlab/steam-crypto");
 
 const nonce = Buffer.alloc(16);
 const sessionKey = SteamCrypto.genSessionKey(nonce);
@@ -75,13 +76,16 @@ Abstract class providing static methods for Steam cryptographic operations.
 Generates a 32-byte symmetric AES session key and encrypts it with Steam's public RSA "System" key.
 
 **Parameters:**
+
 - `nonce` - 16-byte nonce obtained from Steam's `channelEncryptResponse` message
 
 **Returns:** `SessionKey` object with:
+
 - `plain` - 32-byte Buffer containing the unencrypted session key
 - `encrypted` - 128-byte Buffer containing the RSA-encrypted session key
 
 **Example:**
+
 ```typescript
 const nonce = Buffer.from("1234567890abcdef", "hex");
 const { plain, encrypted } = SteamCrypto.genSessionKey(nonce);
@@ -96,12 +100,14 @@ const { plain, encrypted } = SteamCrypto.genSessionKey(nonce);
 Encrypts data using AES-256-CBC with an HMAC-SHA1 based IV for transmission to Steam.
 
 **Parameters:**
+
 - `data` - Buffer containing the data to encrypt
 - `key` - 32-byte session key (from `sessionKey.plain`)
 
 **Returns:** Buffer containing encrypted IV (16 bytes) + encrypted data
 
 **Example:**
+
 ```typescript
 const sessionKey = SteamCrypto.genSessionKey(nonce);
 const payload = Buffer.from(protobufData);
@@ -115,12 +121,14 @@ const encrypted = SteamCrypto.encrypt(payload, sessionKey.plain);
 Decrypts data received from Steam that was encrypted with AES-256-CBC.
 
 **Parameters:**
+
 - `data` - Buffer containing encrypted IV + encrypted data
 - `key` - 32-byte session key (from `sessionKey.plain`)
 
 **Returns:** Buffer containing decrypted plaintext data
 
 **Example:**
+
 ```typescript
 const sessionKey = SteamCrypto.genSessionKey(nonce);
 const received = Buffer.from(steamResponse);
@@ -134,11 +142,13 @@ const decrypted = SteamCrypto.decrypt(received, sessionKey.plain);
 Computes CRC32 checksum of the given buffer as an unsigned 32-bit integer.
 
 **Parameters:**
+
 - `buffer` - Buffer to compute checksum for
 
 **Returns:** Unsigned 32-bit integer CRC32 checksum
 
 **Example:**
+
 ```typescript
 const data = Buffer.from("Hello, World!");
 const checksum = SteamCrypto.crc32(data);
@@ -156,6 +166,7 @@ console.log(test === 0xcbf43926); // true
 Encrypts a password using RSA public key encryption with PKCS1 padding.
 
 **Parameters:**
+
 - `password` - Password string to encrypt
 - `publicKeyMod` - RSA public key modulus as hex string (from Steam)
 - `publicKeyExp` - RSA public key exponent as hex string (from Steam)
@@ -163,16 +174,13 @@ Encrypts a password using RSA public key encryption with PKCS1 padding.
 **Returns:** Base64-encoded encrypted password
 
 **Example:**
+
 ```typescript
 // Values obtained from Steam's GetPasswordRSAPublicKey API
 const modulus = "a1b2c3d4..."; // hex string
 const exponent = "010001"; // hex string (typically 65537)
 
-const encryptedPassword = SteamCrypto.rsaEncrypt(
-  "mySecurePassword",
-  modulus,
-  exponent
-);
+const encryptedPassword = SteamCrypto.rsaEncrypt("mySecurePassword", modulus, exponent);
 
 // Send encryptedPassword to Steam for authentication
 ```
@@ -185,8 +193,8 @@ const encryptedPassword = SteamCrypto.rsaEncrypt(
 
 ```typescript
 interface SessionKey {
-  plain: Buffer;      // 32-byte unencrypted session key
-  encrypted: Buffer;  // 128-byte RSA-encrypted session key
+  plain: Buffer; // 32-byte unencrypted session key
+  encrypted: Buffer; // 128-byte RSA-encrypted session key
 }
 ```
 

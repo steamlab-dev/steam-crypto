@@ -1,6 +1,9 @@
 import { existsSync, readFileSync } from "node:fs";
+import { createRequire } from "node:module";
 import { dirname, resolve } from "node:path";
 import SteamCrypto from "@steamlab/steam-crypto";
+
+const require = createRequire(import.meta.url);
 
 async function runTests() {
   // Test 1: Package exports correctly

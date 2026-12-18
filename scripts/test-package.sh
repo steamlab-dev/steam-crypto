@@ -19,6 +19,13 @@ echo "📋 Creating test directory..."
 # 3. Create Sandbox Environment
 # Creates a temporary directory (e.g., /tmp/tmp.XyZ)
 TEST_DIR=$(mktemp -d)
+PROJECT_DIR="$PWD"
+cleanup() {
+  cd "$PROJECT_DIR"
+  rm -rf "$TEST_DIR"
+  rm -f "$PROJECT_DIR/$TARBALL"
+}
+trap cleanup EXIT
 cd "$TEST_DIR"
 
 echo "🧪 Setting up test project..."
@@ -29,22 +36,15 @@ npm init -y > /dev/null 2>&1
 echo "📥 Installing packed package..."
 # 5. Install the Artifact
 # Installs newly created .tgz file into this dummy project.
-# '$OLDPWD' refers to project root (where we started).
 # This proves that 'npm install' will actually work
-npm install "$OLDPWD/$TARBALL" --ignore-scripts > /dev/null 2>&1
+npm install "$PROJECT_DIR/$TARBALL" --ignore-scripts > /dev/null 2>&1
 
 echo -e "✅ Running package tests..."
 # 6. Verify Imports
 # Copies verification script (test-package.ts) into the temp folder.
-# Runs it using 'tsx'. If package.json 'exports' or 'main' fields are wrong,
-# this script will crash because it won't be able to find the module.
-cp "$OLDPWD/scripts/test-package.ts" ./test.ts
-npx tsx test.ts
+# Runs it using local 'tsx' and verifies CommonJS require as well.
+cp "$PROJECT_DIR/scripts/test-package.ts" ./test.ts
+"$PROJECT_DIR/node_modules/.bin/tsx" test.ts
+node -e 'const SteamCrypto = require("@steamlab/steam-crypto"); if (typeof SteamCrypto !== "function" || SteamCrypto.crc32(Buffer.from("123456789")) !== 0xcbf43926) process.exit(1);'
+echo "✅ CommonJS require works correctly"
 echo -e "🎉 All package tests passed!"
-
-echo "🧹 Cleaning up..."
-# 7. Cleanup
-# Go back to the project root and delete the temp folder and the .tgz file.
-cd "$OLDPWD"
-rm -rf "$TEST_DIR"
-rm "$TARBALL"

@@ -1,20 +1,18 @@
 {
   "compilerOptions": {
     /* 1. Language & Environment */
-    // Node 20+ supports ES2023. This enables modern syntax validation.
-    "target": "ES2023",
-    "lib": ["ES2023"],
-    // 'ESNext' + 'Bundler' is the gold standard for tsdown/Vite/Esbuild users.
-    // It defers module resolution logic to the bundler, which is what we want.
+    // Node 22+ supports ES2024. This enables modern syntax validation.
+    "target": "ES2024",
+    "lib": ["ES2024"],
+    // 'ESNext' + 'Bundler' is standard for tsdown/Vite/Rolldown libraries.
     "module": "ESNext",
     "moduleResolution": "Bundler",
     /* 2. Build Output (Handled by tsdown, not tsc) */
     // We use tsc ONLY for type-checking. tsdown handles the build.
     "noEmit": true,
-    // Enforces using 'import type' for types.
-    // This ensures imports meant only for types are erased efficiently,
-    // preventing runtime crashes due to importing non-existent files.
+    // Enforces using 'import type' for types and ensures safe per-file transpilation.
     "verbatimModuleSyntax": true,
+    "isolatedModules": true,
     "esModuleInterop": true,
     "resolveJsonModule": true,
     "skipLibCheck": true,
@@ -22,13 +20,13 @@
     // If you add /** @internal */ JSDoc to a function,
     // it will be hidden from the generated .d.ts types for users.
     "stripInternal": true,
-    /* 4. strict Type Safety */
+    /* 4. Strict Type Safety */
     "strict": true,
     // Adds 'undefined' to array/object access (safer!)
     "noUncheckedIndexedAccess": true,
+    "noImplicitOverride": true,
     "forceConsistentCasingInFileNames": true,
     /* 5. Path Aliases */
-    "baseUrl": ".",
     "paths": {
       "@/*": ["./src/*"]
     },

@@ -11,13 +11,15 @@ export default defineConfig({
   // 3. Platform & Target
   // Optimizes the output specifically for Node.js, not the browser.
   platform: "node",
-  target: "node20",
+  target: "node22",
 
   // 4. Bundling Strategy
-  // unbundle: false -> Combines all YOUR source files into a single output file (dist/index.js).
-  // external: [/node_modules/] -> Tells tsdown: "Do not bundle library code."
+  // unbundle: false -> Combines all YOUR source files into a single output file.
+  // deps.neverBundle -> Tells tsdown: "Do not bundle external library code."
   unbundle: false,
-  external: [/node_modules/],
+  deps: {
+    neverBundle: [/node_modules/],
+  },
 
   // 5. Output Management
   // 'dist' is the standard output folder.
